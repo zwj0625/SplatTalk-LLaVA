@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="WebServers">
+    <option name="servers">
+      <webServer id="106f1036-06ce-44dd-968e-7cf47bc7782e" name="SplatTalk-LLaVA">
+        <fileTransfer accessType="SFTP" host="222.20.77.246" port="22" sshConfigId="17681e71-7f47-48a6-87e8-57fc0839c400" sshConfig="zwj@222.20.77.246:22 password">
+          <advancedOptions>
+            <advancedOptions dataProtectionLevel="Private" passiveMode="true" shareSSLContext="true" />
+          </advancedOptions>
+        </fileTransfer>
+      </webServer>
+    </option>
+  </component>
+</project>
