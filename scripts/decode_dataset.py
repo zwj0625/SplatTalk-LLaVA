@@ -1,21 +1,26 @@
 import os
 import json
 
-data_root = 'PATH_TO_DATA'
-feat_dir = 'EXTRACTED_FEAT_PATH'
+# data_root = 'PATH_TO_DATA'
+data_root = '/home/zwj/SplatTalk/datasets/scannet/scanqa'
+# feat_dir = 'EXTRACTED_FEAT_PATH'
+feat_dir = '/home/zwj/SplatTalk/outputs/2026-02-18/22-04-16/scannet'
 
 all_scenes = sorted(os.listdir(data_root))
-json_path = 'PATH_TO_LANGUAGE_ANNOTATION'
+# json_path = 'PATH_TO_LANGUAGE_ANNOTATION'
+json_path = '/home/zwj/SplatTalk-LLaVA/data/qa/ScanQA_v1.0_val.json'
 
 
 # mode = 'sqa3d'
 mode = 'scanqa'
-json_save_path = 'OUTPUT_DIRECTORY'
+# json_save_path = 'OUTPUT_DIRECTORY'
+json_save_path = '/home/zwj/SplatTalk-LLaVA/outputs/scanqa_results'
 
 
 # model_path = 'finetuning/llava-onevision-google_siglip-so400m-patch14-384-Qwen_Qwen2-7B-Instruct-ov_lora-r16a64-full-gs_scanqa_sqa' # Finetuned model
 model_path = '' # Zero-shot
-ntokens = 44
+# ntokens = 44
+ntokens = 4
 
 
 with open(json_path, 'r') as f:

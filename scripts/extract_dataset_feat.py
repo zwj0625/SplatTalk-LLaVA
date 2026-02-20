@@ -3,7 +3,8 @@ import json
 import shutil
 
 json_path = ''
-data_root = 'DATA_PATH'
+# data_root = 'DATA_PATH'
+data_root = '/home/zwj/SplatTalk/datasets/scannet/train'
 
 root = data_root
 

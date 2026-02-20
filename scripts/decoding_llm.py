@@ -22,6 +22,8 @@ torch.set_warn_always(False)
 import numpy as np
 import gaussian_utils as gaussian_utils
 
+from transformers import BitsAndBytesConfig  # 确保在文件顶部导入
+
 parser = argparse.ArgumentParser(description='Downloads ScanNet public data release.')
 parser.add_argument('--scene_dir', default='.',help='directory in which to download')
 parser.add_argument('--model_base', default='lmms-lab/llava-onevision-qwen2-7b-ov',help='directory in which to download')
@@ -70,8 +72,32 @@ all_scenes = sorted(os.listdir(scene_dir))
 
 
 
+# def init_model(pretrained, model_name, finetune):
+#     tokenizer, model, image_processor, max_length = load_pretrained_model(finetune, pretrained, model_name, device_map=device_map, attn_implementation=None) # Add any other thing you want to pass in llava_model_args
+#     model.eval()
+#     model.tie_weights()
+#     return tokenizer, model, image_processor, max_length
+# 修改后：显式加入 4-bit 量化
 def init_model(pretrained, model_name, finetune):
-    tokenizer, model, image_processor, max_length = load_pretrained_model(finetune, pretrained, model_name, device_map=device_map, attn_implementation=None) # Add any other thing you want to pass in llava_model_args
+    # 创建专门的量化配置
+    quantization_config = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_compute_dtype=torch.float16,
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_quant_type="nf4",
+    )
+
+    print(">>> 正在以 4-bit 模式加载模型...")  # 加入这行用于验证
+
+    # 这里的参数不能再带 load_4bit，而是通过 quantization_config 传递
+    tokenizer, model, image_processor, max_length = load_pretrained_model(
+        finetune,
+        pretrained,
+        model_name,
+        device_map=device_map,
+        attn_implementation=None,
+        quantization_config=quantization_config  # <--- 使用这个代替 load_4bit
+    )
     model.eval()
     model.tie_weights()
     return tokenizer, model, image_processor, max_length
@@ -96,10 +122,15 @@ def init_conv(conv_template, inp):
 def generate_response(model, input_ids, image_features, image_sizes, stop_str, tokenizer):
     with torch.inference_mode():
         
+        # output_ids = model.generate_with_features(input_ids, None, image_features, \
+        #                     image_sizes, do_sample=False, temperature=0.9, max_new_tokens=1024, use_cache=False)
         output_ids = model.generate_with_features(input_ids, None, image_features, \
-                            image_sizes, do_sample=False, temperature=0.9, max_new_tokens=1024, use_cache=False)
+                            image_sizes, do_sample=False, temperature=0.9, max_new_tokens=128, use_cache=True)
     
     outputs = tokenizer.decode(output_ids[0]).strip()[:-len(stop_str)]
+    # 显存优化：手动清理
+    del output_ids
+    torch.cuda.empty_cache()
     return outputs
 
 def get_data_by_scene(data, scene, mode='scanqa'):
@@ -207,10 +238,17 @@ def get_features(scene, ov=False):
 
         xyz = xyz[mask]
 
+        # # 修改前
+        # if len(image_features.shape) > 2:
+        #
+        #     ind = torch.randperm(len(image_features))[:44]
+        #     image_features = image_features[ind]
+        # 修改后
         if len(image_features.shape) > 2:
-
-            ind = torch.randperm(len(image_features))[:44]
+            # 使用传入的 args.ntokens 替代写死的 44
+            ind = torch.randperm(len(image_features))[:args.ntokens]
             image_features = image_features[ind]
+            print(f">>> [DEBUG] Cropped features to {len(image_features)} (Target: {args.ntokens})")
 
         if len(image_features.shape) == 2:
             print(len(image_features))
@@ -236,10 +274,17 @@ def get_features(scene, ov=False):
 
             ##################
             all_image_features.append(image_feature)
+        # 修改前
+        # image_features = torch.stack(all_image_features, dim=0)
+        # print(image_features.shape)
+        # ind = torch.randperm(len(image_features))[:44]
+        #
+        # image_features = image_features[ind]
+        # 修改后
         image_features = torch.stack(all_image_features, dim=0)
-        print(image_features.shape)
-        ind = torch.randperm(len(image_features))[:44]
-
+        print(f">>> [DEBUG] Original shape: {image_features.shape}")
+        # 同样改为 args.ntokens
+        ind = torch.randperm(len(image_features))[:args.ntokens]
         image_features = image_features[ind]
         print(all_feature_paths[0])
     return image_features
